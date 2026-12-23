@@ -16,7 +16,8 @@
             justify-content: flex-start;
             min-height: 100vh;
             margin: 0;
-            padding: 30px;
+            padding: 30px 20px;
+            box-sizing: border-box;
         }
 
         h1 {
@@ -24,6 +25,7 @@
             font-size: 2.5em;
             text-shadow: 0 0 10px #66ff66;
             margin-bottom: 10px;
+            text-align: center;
         }
 
         p {
@@ -40,6 +42,12 @@
             border-radius: 15px;
             box-shadow: 0 0 20px #33cc33;
             overflow: hidden;
+        }
+
+        #webcam-container canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
         }
 
         #label-container div {
@@ -90,6 +98,7 @@
             font-size: 14px;
             color: #55ff99;
             font-style: italic;
+            text-align: center;
         }
     </style>
 </head>
@@ -97,12 +106,14 @@
     <h1>Clasificador Ambiental</h1>
     <p><strong>ECOREVOLUTION</strong>: Inteligencia artificial para un futuro más verde. Identifica residuos y actúa por el planeta 🌍</p>
 
-    <button type="button" id="iniciar">🌱 Iniciar Clasificación</button>
-    <div id="webcam-container"></div>
+    <button type="button" id="iniciar" disabled>Cargando…</button>
+    <button type="button" id="detener" hidden>Detener cámara</button>
+    <div id="webcam-container" hidden></div>
     <p id="resultado" role="status"></p>
+    <p id="ayuda"></p>
     <div id="label-container"></div>
 
-    <div class="branding">Desarrollado por I.E. San Luis Gonzaga - Proyecto ECOREVOLUTION 💚</div>
+    <div class="branding">ECOREVOLUTION 💚 Nació como proyecto en la I.E. San Luis Gonzaga</div>
 
     <!-- Scripts al final para que cargue más rápido -->
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
@@ -111,61 +122,122 @@
         // Modelo entrenado en Teachable Machine (clases: Negro, Blanco y Verde)
         const MODELO = "https://storage.googleapis.com/tm-model/FaAotH5mZ/";
         const CONFIANZA_MINIMA = 0.75;
+        const PAUSA_MS = 125;      // unas 8 predicciones por segundo
+        const PESO_NUEVO = 0.3;    // suaviza el resultado para que no parpadee
+
+        // Código de colores de Colombia (Resolución 2184 de 2019)
+        const CANECAS = {
+            Blanco: "Aprovechables limpios y secos: plástico, vidrio, metal, papel y cartón.",
+            Negro: "No aprovechables: papel higiénico, servilletas y papel o cartón con comida.",
+            Verde: "Orgánicos: restos de comida, cáscaras y residuos de jardín."
+        };
 
         const boton = document.getElementById("iniciar");
+        const detener = document.getElementById("detener");
         const resultado = document.getElementById("resultado");
+        const ayuda = document.getElementById("ayuda");
+        const visor = document.getElementById("webcam-container");
         const etiquetas = document.getElementById("label-container");
-        let model, webcam;
+        let model = null;
+        let camara = null;
+        let promedios = [];
 
         boton.addEventListener("click", iniciar);
+        detener.addEventListener("click", () => apagar(""));
+
+        if (window.tmImage) {
+            boton.disabled = false;
+            boton.textContent = "🌱 Iniciar Clasificación";
+        } else {
+            boton.textContent = "No disponible";
+            resultado.textContent = "No se pudo cargar la IA. Revisa tu internet y recarga la página.";
+        }
 
         async function iniciar() {
             boton.disabled = true;
+            ayuda.textContent = "";
             try {
                 resultado.textContent = "Cargando modelo…";
                 model = model || await tmImage.load(MODELO + "model.json", MODELO + "metadata.json");
-
-                resultado.textContent = "Abriendo cámara…";
-                webcam = new tmImage.Webcam(300, 300, true);
-                // En el celular usa la cámara trasera; en el PC, la que haya
-                await webcam.setup({ facingMode: "environment" });
-                const pista = webcam.webcam.srcObject.getVideoTracks()[0];
-                if (pista.getSettings().facingMode === "environment") webcam.flip = false;
-                await webcam.play();
-
-                document.getElementById("webcam-container").replaceChildren(webcam.canvas);
-                etiquetas.replaceChildren(
-                    ...model.getClassLabels().map(() => document.createElement("div"))
-                );
-                boton.hidden = true;
-                loop();
             } catch (error) {
                 console.error(error);
-                resultado.textContent = model
-                    ? "No se pudo abrir la cámara. Revisa el permiso y que otra app no la esté usando."
-                    : "No se pudo cargar el modelo. Revisa tu conexión a internet.";
-                boton.disabled = false;
+                apagar("No se pudo cargar el modelo. Revisa tu conexión a internet.");
+                return;
+            }
+
+            try {
+                resultado.textContent = "Abriendo cámara…";
+                const nueva = new tmImage.Webcam(300, 300, true);
+                // En el celular usa la cámara trasera; en el PC, la que haya
+                await nueva.setup({ facingMode: "environment" });
+                camara = nueva;
+                const pista = nueva.webcam.srcObject.getVideoTracks()[0];
+                if (pista.getSettings().facingMode === "environment") nueva.flip = false;
+                pista.addEventListener("ended", () => {
+                    if (camara === nueva) apagar("Se desconectó la cámara.");
+                });
+                // iPhone lo exige para reproducir el video dentro de la página
+                nueva.webcam.setAttribute("playsinline", "");
+                nueva.webcam.muted = true;
+                await nueva.play();
+
+                promedios = model.getClassLabels().map(() => 0);
+                visor.replaceChildren(nueva.canvas);
+                etiquetas.replaceChildren(...promedios.map(() => document.createElement("div")));
+                visor.hidden = false;
+                boton.hidden = true;
+                detener.hidden = false;
+                clasificar(nueva);
+            } catch (error) {
+                console.error(error);
+                apagar("No se pudo abrir la cámara. Revisa el permiso y que otra app no la esté usando.");
             }
         }
 
-        async function loop() {
-            webcam.update();
-            await predecir();
-            requestAnimationFrame(loop);
+        function apagar(mensaje) {
+            const anterior = camara;
+            camara = null;
+            if (anterior) anterior.stop();
+            visor.hidden = true;
+            visor.replaceChildren();
+            etiquetas.replaceChildren();
+            ayuda.textContent = "";
+            resultado.textContent = mensaje;
+            detener.hidden = true;
+            boton.hidden = false;
+            boton.disabled = false;
         }
 
-        async function predecir() {
-            const predicciones = await model.predict(webcam.canvas);
+        async function clasificar(actual) {
+            try {
+                while (camara === actual) {
+                    actual.update();
+                    const predicciones = await model.predict(actual.canvas);
+                    if (camara !== actual) return;
+                    mostrar(predicciones);
+                    await new Promise((seguir) => setTimeout(seguir, PAUSA_MS));
+                }
+            } catch (error) {
+                console.error(error);
+                if (camara === actual) apagar("La clasificación se detuvo por un error. Vuelve a iniciar.");
+            }
+        }
+
+        function mostrar(predicciones) {
+            let mejor = 0;
             predicciones.forEach((p, i) => {
-                etiquetas.children[i].textContent =
-                    `${p.className}: ${Math.round(p.probability * 100)}%`;
+                promedios[i] += PESO_NUEVO * (p.probability - promedios[i]);
+                if (promedios[i] > promedios[mejor]) mejor = i;
+                etiquetas.children[i].textContent = `${p.className}: ${Math.round(promedios[i] * 100)}%`;
             });
 
-            const mejor = predicciones.reduce((a, b) => (b.probability > a.probability ? b : a));
-            const texto = mejor.probability >= CONFIANZA_MINIMA
-                ? `Caneca: ${mejor.className}`
-                : "No estoy seguro, acerca el objeto";
-            if (resultado.textContent !== texto) resultado.textContent = texto;
+            const seguro = promedios[mejor] >= CONFIANZA_MINIMA;
+            const clase = predicciones[mejor].className;
+            const texto = seguro ? `Caneca: ${clase}` : "No estoy seguro, acerca el objeto";
+            if (resultado.textContent !== texto) {
+                resultado.textContent = texto;
+                ayuda.textContent = seguro ? CANECAS[clase] || "" : "";
+            }
         }
     </script>
 </body>

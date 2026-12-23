@@ -9,11 +9,13 @@
 <body>
   <header class="header">ECOREVOLUTION 🌱</header>
   
-  <button id="menuToggle" aria-label="Abrir/Cerrar menú">☰</button>
+  <button id="menuToggle" aria-label="Menú" aria-expanded="false">☰</button>
 
   <div class="container">
+    <div id="fondoMenu" aria-hidden="true"></div>
     <nav class="sidebar" aria-label="Menú principal">
       <h1>Menú</h1>
+      <button data-page="Camara.html">Cámara IA</button>
       <button data-page="sobre-nosotros.html">Sobre Nosotros</button>
       <button data-page="nuestros-objetivos.html">Nuestros Objetivos</button>
       <button data-page="integrantes.html">Integrantes</button>
@@ -21,14 +23,14 @@
       <button data-page="ProyectoFoto.html">Proyecto</button>
       <button data-page="DataBase.html">Base de datos</button>
       <button data-page="corporativo.html">Corporativo</button>
-      <button data-page="Camara.html" data-newtab="true">Cámara IA</button>
     </nav>
 
     <main class="content">
       <div id="loader" class="loader hidden" aria-hidden="true"></div>
       <iframe
         id="contentFrame"
-        src="dashboard.html"
+        src="Camara.html"
+        allow="camera"
         title="Contenido principal"
         loading="lazy"
       ></iframe>
