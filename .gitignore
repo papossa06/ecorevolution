@@ -10,3 +10,7 @@ ossa.jpg
 model.json.txt
 
 .claude/
+
+# Fotos de entrenamiento: pesan mucho y no se publican
+datos/
+__pycache__/

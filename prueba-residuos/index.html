@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>ECOREVOLUTION - Prueba de residuos</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: #0d0d0d;
+            background-image: radial-gradient(circle at top left, #1e1e1e, #000000);
+            color: #aaffaa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: #66ff66;
+            font-size: 2.2em;
+            text-shadow: 0 0 10px #66ff66;
+            margin: 0 0 10px;
+            text-align: center;
+        }
+
+        p {
+            color: #c8f7c5;
+            text-align: center;
+            max-width: 600px;
+            margin: 0 0 16px;
+        }
+
+        #aviso {
+            background: #ffd54a;
+            color: #111;
+            border-radius: 8px;
+            padding: 3px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        /* Cuadrado con recorte al centro: se ve lo mismo que analiza la IA */
+        #visor {
+            width: min(300px, 40vh);
+            aspect-ratio: 1;
+            border: 3px solid #33cc33;
+            border-radius: 15px;
+            box-shadow: 0 0 20px #33cc33;
+            overflow: hidden;
+        }
+
+        #visor video, #visor img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #visor .espejo { transform: scaleX(-1); }
+
+        /* Tarjeta: sin clase solo muestra avisos; con clase toma el color de la caneca */
+        #tarjeta {
+            width: 100%;
+            max-width: 460px;
+            margin: 12px 0;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        #tarjeta p { color: inherit; margin: 0; }
+        #tarjeta #resultado { font-size: 1.3em; font-weight: bold; }
+
+        #tarjeta.blanca, #tarjeta.negra, #tarjeta.verde, #tarjeta.neutra {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 140px;   /* alto parejo para que nada salte al cambiar */
+            padding: 8px 14px;
+            border: 4px solid;
+            border-radius: 15px;
+        }
+
+        #tarjeta.blanca { background: #f5f5f5; color: #111; border-color: #fff; }
+        #tarjeta.negra { background: #000; color: #fff; border-color: #ddd; }
+        #tarjeta.verde { background: #0a7a2f; color: #fff; border-color: #66ff66; }
+        #tarjeta.neutra { background: #1e1e1e; color: #ddd; border-color: #999; border-style: dashed; }
+
+        #residuo { display: block; font-size: 1.5em; line-height: 1.2; }
+        #ayuda { font-size: 14px; }
+
+        #porcentajes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            width: 100%;
+            max-width: 460px;
+            font-size: 13px;
+        }
+
+        #porcentajes div {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 8px;
+            border-radius: 8px;
+            border: 1px solid #33ff77;
+        }
+
+        /* Con la cámara o una foto se deja solo lo necesario */
+        .activa { padding-top: 10px; }
+        .activa h1 { font-size: 1.2em; margin-bottom: 6px; }
+        .activa .presentacion { display: none; }
+
+        button {
+            background: linear-gradient(to right, #00cc66, #33ff77);
+            color: #000;
+            border: none;
+            padding: 12px 26px;
+            border-radius: 50px;
+            font: bold 16px 'Segoe UI', system-ui, sans-serif;
+            cursor: pointer;
+            box-shadow: 0 0 15px #00ff88;
+            margin-top: 12px;
+        }
+
+        #foto { background: #1e1e1e; color: #aaffaa; border: 2px solid #33ff77; box-shadow: none; }
+        button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+        [hidden] { display: none !important; }
+
+        #creditos {
+            font-size: 13px;
+            margin: 20px 0 0;
+        }
+
+        #creditos a { color: #66ff66; }
+        .activa #creditos { display: none; }
+    </style>
+</head>
+<body>
+    <h1>¿Qué residuo es?</h1>
+    <p id="aviso">Versión de prueba: puede equivocarse</p>
+    <p class="presentacion">Muéstrale un residuo a la cámara, o elige una foto, y te digo qué es y en qué caneca va. Las imágenes no salen de tu dispositivo.</p>
+
+    <div id="visor" hidden></div>
+    <div id="tarjeta" role="status">
+        <p id="resultado"></p>
+        <p id="ayuda"></p>
+    </div>
+    <div id="porcentajes"></div>
+    <button type="button" id="iniciar">🌱 Abrir cámara</button>
+    <button type="button" id="foto">Probar con una foto</button>
+    <button type="button" id="detener" hidden>Detener</button>
+    <p id="creditos">Entrenado con <a href="https://doi.org/10.24432/C5SS4G">RealWaste</a> (Single, Iranmanesh y Raad, 2023). Modelo de uso no comercial, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es">CC BY-NC-SA 4.0</a>.</p>
+    <input type="file" id="archivo" accept="image/*" aria-label="Elegir una foto" hidden>
+
+    <script>
+        const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+        const LADO = 224;              // tamaño de imagen que recibe el modelo
+        const PAUSA_MS = 125;
+        const PESO_NUEVO = 0.3;        // suaviza el resultado para que no parpadee
+        const LIMITE_CARGA_S = 60;
+        const LIMITE_PRIMERA_S = 60;   // la primera predicción es lenta en celulares
+        const LIMITE_S = 15;
+
+        // Código de colores de Colombia (Resolución 2184 de 2019)
+        const CANECAS = {
+            Blanca: { color: "blanca", ayuda: "Aprovechable: ponlo limpio y seco." },
+            Negra: { color: "negra", ayuda: "No aprovechable: no se puede reciclar." },
+            Verde: { color: "verde", ayuda: "Orgánico: restos de comida, cáscaras y jardín." }
+        };
+
+        const $ = (id) => document.getElementById(id);
+        const lienzo = document.createElement("canvas");
+        const pincel = lienzo.getContext("2d", { willReadFrequently: true });
+
+        let info = null;               // contenido de clases.json
+        let sesion = null;             // el modelo ya cargado
+        let carga = null;              // promesa de la carga, para no repetirla
+        let turno = null;              // cámara o foto en curso; null si no hay nada
+        let primeraPrediccion = true;
+        let hayQueRecargar = false;
+
+        $("iniciar").addEventListener("click", () => hayQueRecargar ? location.reload() : usarCamara());
+        $("foto").addEventListener("click", () => $("archivo").click());
+        $("archivo").addEventListener("change", () => {
+            const archivo = $("archivo").files[0];
+            $("archivo").value = "";   // permite volver a elegir la misma foto
+            if (archivo) usarFoto(archivo);
+        });
+        $("detener").addEventListener("click", () => apagar(""));
+        // Al salir de la página, la cámara no debe quedar encendida
+        window.addEventListener("pagehide", () => apagar(""));
+
+        // ---------- Cargar la IA ----------
+
+        async function bajar(ruta) {
+            // no-cache: pregunta si hay versión nueva, para no mezclar archivos viejos y nuevos
+            const r = await fetch(ruta, { cache: "no-cache" });
+            if (!r.ok) throw new Error(`${ruta}: error ${r.status}`);
+            return r;
+        }
+
+        function cargarMotor() {
+            return new Promise((listo, mal) => {
+                const s = document.createElement("script");
+                s.src = ORT + "ort.wasm.min.js";
+                s.onload = listo;
+                s.onerror = () => mal(new Error("no se descargó el motor de IA"));
+                document.head.append(s);
+            });
+        }
+
+        async function cargarIA() {
+            const datos = await (await bajar("clases.json")).json();
+            const modelo = new Uint8Array(await (await bajar("modelo.onnx")).arrayBuffer());
+            await cargarMotor();
+            ort.env.wasm.wasmPaths = ORT;
+            ort.env.wasm.numThreads = 1;   // GitHub Pages no permite varios hilos
+            sesion = await ort.InferenceSession.create(modelo, { executionProviders: ["wasm"] });
+            info = datos;
+        }
+
+        // Falla si la promesa tarda demasiado
+        async function conLimite(promesa, limite) {
+            let segundos = 0;
+            let reloj;
+            const vigilante = new Promise((_, rechazar) => {
+                // Cuenta de a 1 s para no sumar el tiempo con la página oculta
+                reloj = setInterval(() => {
+                    if (document.hidden || ++segundos < limite) return;
+                    hayQueRecargar = true;
+                    rechazar(new Error("no respondió a tiempo"));
+                }, 1000);
+            });
+            try {
+                return await Promise.race([promesa, vigilante]);
+            } finally {
+                clearInterval(reloj);
+            }
+        }
+
+        // Devuelve true si la IA quedó lista y nadie detuvo este turno
+        async function prepararIA(mio) {
+            try {
+                carga = carga || cargarIA();
+                await conLimite(carga, LIMITE_CARGA_S);
+                return turno === mio;
+            } catch (error) {
+                console.error(error);
+                hayQueRecargar = true;
+                if (turno === mio) apagar(`No se pudo cargar la IA (${error.message}). Revisa tu internet y recarga la página.`);
+                else mostrarBotones();   // lo detuvieron, pero igual hay que recargar
+                return false;
+            }
+        }
+
+        // ---------- Predecir ----------
+
+        // Recorta el cuadrado del centro, lo lleva a 224x224 y lo pasa por el modelo
+        async function analizar(fuente, ancho, alto) {
+            const corte = Math.min(ancho, alto);
+            let lado = LADO;
+            while (lado * 2 <= corte && lado < 1792) lado *= 2;
+            lienzo.width = lienzo.height = lado;   // esto también borra el lienzo
+            pincel.fillStyle = "#fff";             // fondo para imágenes transparentes
+            pincel.fillRect(0, 0, lado, lado);
+            pincel.drawImage(fuente, (ancho - corte) / 2, (alto - corte) / 2, corte, corte, 0, 0, lado, lado);
+            // Achica por mitades: de un solo golpe se perderían detalles
+            for (; lado > LADO; lado /= 2) {
+                pincel.drawImage(lienzo, 0, 0, lado, lado, 0, 0, lado / 2, lado / 2);
+            }
+
+            const rgba = pincel.getImageData(0, 0, LADO, LADO).data;
+            const rgb = new Float32Array(LADO * LADO * 3);   // de 0 a 255: el modelo normaliza por dentro
+            for (let i = 0, j = 0; i < rgba.length; i += 4) {
+                rgb[j++] = rgba[i];
+                rgb[j++] = rgba[i + 1];
+                rgb[j++] = rgba[i + 2];
+            }
+
+            const tensor = new ort.Tensor("float32", rgb, [1, LADO, LADO, 3]);
+            let salidas = {};
+            try {
+                salidas = await sesion.run({ [sesion.inputNames[0]]: tensor });
+                const valores = Array.from(salidas[sesion.outputNames[0]].data);
+                if (valores.length !== info.clases.length || !valores.every(Number.isFinite)) {
+                    throw new Error("el modelo y clases.json no coinciden");
+                }
+                return valores;
+            } finally {
+                tensor.dispose();
+                Object.values(salidas).forEach((t) => t.dispose());
+            }
+        }
+
+        async function predecir(fuente, ancho, alto) {
+            const valores = await conLimite(analizar(fuente, ancho, alto),
+                primeraPrediccion ? LIMITE_PRIMERA_S : LIMITE_S);
+            primeraPrediccion = false;
+            return valores;
+        }
+
+        // ---------- Cámara y foto ----------
+
+        async function usarCamara() {
+            const mio = empezar("Cargando la IA…");
+            if (!await prepararIA(mio)) return;
+            let promedios = null;
+            try {
+                $("resultado").textContent = "Abriendo cámara…";
+                // En el celular usa la cámara trasera; en el PC, la que haya
+                const flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+                if (turno !== mio) {   // la detuvieron mientras abría
+                    flujo.getTracks().forEach((p) => p.stop());
+                    return;
+                }
+                mio.flujo = flujo;
+                const pista = flujo.getVideoTracks()[0];
+                pista.addEventListener("ended", () => {
+                    if (turno === mio) apagar("Se desconectó la cámara.");
+                });
+
+                const video = document.createElement("video");
+                // iPhone lo exige para reproducir el video dentro de la página
+                video.setAttribute("playsinline", "");
+                video.muted = true;
+                // Solo la vista de la cámara frontal va en espejo; la IA nunca lo recibe así
+                if (pista.getSettings().facingMode !== "environment") video.className = "espejo";
+                video.srcObject = flujo;
+                mostrarEnVisor(video);
+                await video.play();
+                if (turno !== mio) return;
+
+                $("resultado").textContent = "Analizando…";   // la primera respuesta puede tardar
+                while (turno === mio) {
+                    if (video.readyState >= 2) {
+                        const valores = await predecir(video, video.videoWidth, video.videoHeight);
+                        if (turno !== mio) return;
+                        promedios = promedios
+                            ? promedios.map((p, i) => p + PESO_NUEVO * (valores[i] - p))
+                            : valores;
+                        mostrar(promedios);
+                    }
+                    await new Promise((seguir) => setTimeout(seguir, PAUSA_MS));
+                }
+            } catch (error) {
+                if (turno !== mio) return;   // la detuvieron: no es un error
+                console.error(error);
+                apagar(mio.flujo ? avisoFalloIA(error) : avisoFalloCamara(error));
+            }
+        }
+
+        async function usarFoto(archivo) {
+            const mio = empezar("Cargando la IA…");
+            const direccion = URL.createObjectURL(archivo);
+            try {
+                if (!await prepararIA(mio)) return;
+                $("resultado").textContent = "Analizando la foto…";
+                const img = new Image();   // el navegador la gira solo según sus datos EXIF
+                img.alt = "Foto elegida";
+                img.src = direccion;
+                try {
+                    await img.decode();
+                } catch (error) {
+                    console.error(error);
+                    if (turno === mio) apagar("No se pudo abrir esa foto. Prueba con otra.");
+                    return;
+                }
+                if (turno !== mio) return;
+                mostrarEnVisor(img);
+                const valores = await predecir(img, img.naturalWidth, img.naturalHeight);
+                if (turno !== mio) return;
+                mostrar(valores);
+                turno = null;              // terminó: el resultado se queda en pantalla
+                mostrarBotones();
+            } catch (error) {
+                if (turno !== mio) return;
+                console.error(error);
+                apagar(avisoFalloIA(error));
+            } finally {
+                URL.revokeObjectURL(direccion);
+            }
+        }
+
+        function avisoFalloCamara(error) {
+            const motivos = {
+                NotAllowedError: "No diste permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.",
+                NotFoundError: "No encontré ninguna cámara. Puedes probar con una foto.",
+                NotReadableError: "Otra app está usando la cámara. Ciérrala y vuelve a intentar."
+            };
+            return motivos[error.name] || `No se pudo abrir la cámara (${error.name}). Puedes probar con una foto.`;
+        }
+
+        function avisoFalloIA(error) {
+            return hayQueRecargar
+                ? "La IA dejó de responder. Recarga la página para continuar."
+                : `Se detuvo por un error (${error.message}). Vuelve a intentar.`;
+        }
+
+        // ---------- Pantalla ----------
+
+        function empezar(mensaje) {
+            apagar(mensaje);
+            turno = { flujo: null };
+            mostrarBotones();
+            return turno;
+        }
+
+        function apagar(mensaje) {
+            const anterior = turno;
+            turno = null;
+            if (anterior && anterior.flujo) anterior.flujo.getTracks().forEach((p) => p.stop());
+            $("visor").hidden = true;
+            $("visor").replaceChildren();
+            $("porcentajes").replaceChildren();
+            document.body.classList.remove("activa");
+            $("tarjeta").className = "";
+            $("resultado").textContent = mensaje;
+            $("ayuda").textContent = "";
+            mostrarBotones();
+        }
+
+        function mostrarBotones() {
+            $("detener").hidden = !turno;
+            $("iniciar").hidden = !!turno;
+            $("foto").hidden = !!turno || hayQueRecargar;
+            $("iniciar").textContent = hayQueRecargar ? "Recargar página" : "🌱 Abrir cámara";
+        }
+
+        function mostrarEnVisor(elemento) {
+            $("visor").replaceChildren(elemento);
+            $("visor").hidden = false;
+            document.body.classList.add("activa");
+        }
+
+        function mostrar(valores) {
+            if (!$("porcentajes").children.length) {
+                $("porcentajes").replaceChildren(...info.clases.map((clase) => {
+                    const fila = document.createElement("div");
+                    fila.append(document.createElement("span"), document.createElement("span"));
+                    fila.firstChild.textContent = clase;
+                    return fila;
+                }));
+            }
+            valores.forEach((v, i) => {
+                $("porcentajes").children[i].lastChild.textContent = Math.round(v * 100) + "%";
+            });
+
+            const mejor = valores.indexOf(Math.max(...valores));
+            const caneca = valores[mejor] >= info.umbral ? CANECAS[info.canecas[mejor]] : null;
+            const texto = caneca
+                ? `${info.clases[mejor]} → caneca ${caneca.color}`
+                : "No estoy seguro, acerca el objeto";
+            // Solo se toca si cambia, para que el lector de pantalla no repita
+            if ($("resultado").textContent === texto) return;
+            if (caneca) {
+                const residuo = document.createElement("span");
+                residuo.id = "residuo";
+                residuo.textContent = info.clases[mejor];
+                $("resultado").replaceChildren(residuo, ` → caneca ${caneca.color}`);
+            } else {
+                $("resultado").textContent = texto;
+            }
+            $("ayuda").textContent = caneca ? caneca.ayuda : "";
+            $("tarjeta").className = caneca ? caneca.color : "neutra";
+        }
+    </script>
+</body>
+</html>
