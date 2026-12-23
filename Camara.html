@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECOREVOLUTION - Clasificador Futurista</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #0d0d0d;
+            background-image: radial-gradient(circle at top left, #1e1e1e, #000000);
+            color: #aaffaa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #66ff66;
+            font-size: 2.5em;
+            text-shadow: 0 0 10px #66ff66;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 1.1em;
+            color: #c8f7c5;
+            margin-bottom: 20px;
+            text-align: center;
+            max-width: 600px;
+        }
+
+        #webcam-container {
+            margin: 20px 0;
+            border: 3px solid #33cc33;
+            border-radius: 15px;
+            box-shadow: 0 0 20px #33cc33;
+            overflow: hidden;
+        }
+
+        #label-container div {
+            background-color: rgba(50, 255, 100, 0.1);
+            margin: 6px 0;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #33ff77;
+            color: #aaffaa;
+            font-size: 18px;
+            box-shadow: inset 0 0 10px #33ff77;
+        }
+
+        button {
+            background: linear-gradient(to right, #00cc66, #33ff77);
+            color: #000;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 0 15px #00ff88;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: linear-gradient(to right, #00ff99, #66ff99);
+            box-shadow: 0 0 20px #00ff99, 0 0 30px #00ff99;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        #resultado {
+            font-size: 1.6em;
+            font-weight: bold;
+            color: #66ff66;
+            min-height: 1.5em;
+            margin: 10px 0;
+        }
+
+        .branding {
+            margin-top: 30px;
+            font-size: 14px;
+            color: #55ff99;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>Clasificador Ambiental</h1>
+    <p><strong>ECOREVOLUTION</strong>: Inteligencia artificial para un futuro más verde. Identifica residuos y actúa por el planeta 🌍</p>
+
+    <button type="button" id="iniciar">🌱 Iniciar Clasificación</button>
+    <div id="webcam-container"></div>
+    <p id="resultado" role="status"></p>
+    <div id="label-container"></div>
+
+    <div class="branding">Desarrollado por I.E. San Luis Gonzaga - Proyecto ECOREVOLUTION 💚</div>
+
+    <!-- Scripts al final para que cargue más rápido -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+    <script>
+        // Modelo entrenado en Teachable Machine (clases: Negro, Blanco y Verde)
+        const MODELO = "https://storage.googleapis.com/tm-model/FaAotH5mZ/";
+        const CONFIANZA_MINIMA = 0.75;
+
+        const boton = document.getElementById("iniciar");
+        const resultado = document.getElementById("resultado");
+        const etiquetas = document.getElementById("label-container");
+        let model, webcam;
+
+        boton.addEventListener("click", iniciar);
+
+        async function iniciar() {
+            boton.disabled = true;
+            try {
+                resultado.textContent = "Cargando modelo…";
+                model = model || await tmImage.load(MODELO + "model.json", MODELO + "metadata.json");
+
+                resultado.textContent = "Abriendo cámara…";
+                webcam = new tmImage.Webcam(300, 300, true);
+                // En el celular usa la cámara trasera; en el PC, la que haya
+                await webcam.setup({ facingMode: "environment" });
+                const pista = webcam.webcam.srcObject.getVideoTracks()[0];
+                if (pista.getSettings().facingMode === "environment") webcam.flip = false;
+                await webcam.play();
+
+                document.getElementById("webcam-container").replaceChildren(webcam.canvas);
+                etiquetas.replaceChildren(
+                    ...model.getClassLabels().map(() => document.createElement("div"))
+                );
+                boton.hidden = true;
+                loop();
+            } catch (error) {
+                console.error(error);
+                resultado.textContent = model
+                    ? "No se pudo abrir la cámara. Revisa el permiso y que otra app no la esté usando."
+                    : "No se pudo cargar el modelo. Revisa tu conexión a internet.";
+                boton.disabled = false;
+            }
+        }
+
+        async function loop() {
+            webcam.update();
+            await predecir();
+            requestAnimationFrame(loop);
+        }
+
+        async function predecir() {
+            const predicciones = await model.predict(webcam.canvas);
+            predicciones.forEach((p, i) => {
+                etiquetas.children[i].textContent =
+                    `${p.className}: ${Math.round(p.probability * 100)}%`;
+            });
+
+            const mejor = predicciones.reduce((a, b) => (b.probability > a.probability ? b : a));
+            const texto = mejor.probability >= CONFIANZA_MINIMA
+                ? `Caneca: ${mejor.className}`
+                : "No estoy seguro, acerca el objeto";
+            if (resultado.textContent !== texto) resultado.textContent = texto;
+        }
+    </script>
+</body>
+</html>

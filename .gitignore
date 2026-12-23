@@ -1,0 +1,12 @@
+# Fotos personales de los integrantes
+michell.jpg
+ocampo.jpg
+ossa.jpg
+
+# Borradores (el texto ya está en las páginas)
+*.docx
+
+# Copia incompleta del modelo: la página usa el publicado
+model.json.txt
+
+.claude/

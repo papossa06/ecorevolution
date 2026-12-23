@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ECOREVOLUTION - Reciclaje Sostenible</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">ECOREVOLUTION 🌱</header>
+  
+  <button id="menuToggle" aria-label="Abrir/Cerrar menú">☰</button>
+
+  <div class="container">
+    <nav class="sidebar" aria-label="Menú principal">
+      <h1>Menú</h1>
+      <button data-page="sobre-nosotros.html">Sobre Nosotros</button>
+      <button data-page="nuestros-objetivos.html">Nuestros Objetivos</button>
+      <button data-page="integrantes.html">Integrantes</button>
+      <button data-page="dashboard.html">Dashboard</button>
+      <button data-page="ProyectoFoto.html">Proyecto</button>
+      <button data-page="DataBase.html">Base de datos</button>
+      <button data-page="corporativo.html">Corporativo</button>
+      <button data-page="Camara.html" data-newtab="true">Cámara IA</button>
+    </nav>
+
+    <main class="content">
+      <div id="loader" class="loader hidden" aria-hidden="true"></div>
+      <iframe
+        id="contentFrame"
+        src="dashboard.html"
+        title="Contenido principal"
+        loading="lazy"
+      ></iframe>
+    </main>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
