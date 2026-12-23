@@ -47,6 +47,33 @@ Nació como proyecto de colegio, con idea de Ossa, Michell y Ocampo. En ese mome
 - [ ] Medir su precisión con objetos que no se usaron al entrenar.
 - [ ] Mostrar el residuo detectado y su caneca.
 
+## Cómo trabajo con ramas
+
+Uso GitHub Flow: `main` siempre está estable y es lo que publica GitHub Pages. Cada cambio se hace en una rama corta.
+
+1. Actualizar `main` antes de empezar.
+2. Crear una rama con prefijo `feature/` (algo nuevo), `fix/` (un arreglo) o `docs/` (documentación).
+3. Hacer commits pequeños.
+4. Subir la rama y abrir un pull request.
+5. Revisar los cambios y probar la página.
+6. Hacer merge a `main` y borrar la rama.
+
+```
+git switch main
+git pull
+git switch -c feature/nombre-corto
+
+# ...hacer cambios y probar...
+git add archivo.html
+git commit -m "Describe el cambio"
+git push -u origin feature/nombre-corto
+
+# después del merge en GitHub
+git switch main
+git pull
+git branch -d feature/nombre-corto
+```
+
 ## Tecnologías
 
-HTML, CSS, JavaScript, TensorFlow.js, Teachable Machine y Chart.js.
+HTML, CSS, JavaScript, TensorFlow.js y Teachable Machine.
