@@ -196,6 +196,8 @@
 
         boton.addEventListener("click", iniciar);
         detener.addEventListener("click", () => apagar(""));
+        // Al cambiar de sección o cerrar la página, la cámara no debe quedar encendida
+        window.addEventListener("pagehide", () => apagar(""));
 
         if (window.tmImage) {
             boton.disabled = false;
