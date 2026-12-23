@@ -1,0 +1,20 @@
+{
+  "clases": [
+    "Plástico",
+    "Papel y cartón",
+    "Vidrio",
+    "Metal",
+    "Orgánico",
+    "No aprovechable"
+  ],
+  "canecas": [
+    "Blanca",
+    "Blanca",
+    "Blanca",
+    "Blanca",
+    "Verde",
+    "Negra"
+  ],
+  "umbral": 0.75,
+  "umbral_provisional": false
+}

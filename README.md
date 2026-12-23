@@ -20,6 +20,14 @@ Según el código de colores de Colombia (Resolución 2184 de 2019):
 - Las imágenes de la cámara no se envían a ningún servidor.
 - El resultado promedia varias lecturas. Si la confianza es menor al 75 %, avisa que no está seguro.
 
+## Modelo nuevo: qué residuo es (en prueba)
+
+**[Probar la versión nueva](https://papossa06.github.io/ecorevolution/prueba-residuos/)**: dice el tipo de residuo (plástico, papel y cartón, vidrio, metal, orgánico o no aprovechable) y su caneca.
+
+Lo entrené en Python con TensorFlow, partiendo de una red MobileNetV2 ya entrenada, y corre en el navegador con ONNX Runtime Web. En 665 fotos de prueba del conjunto público RealWaste acertó el tipo en el **76,8 %** y la caneca en el **89,6 %** (responder siempre "blanca" daría 69,8 %). Todavía no se ha medido con fotos de celular.
+
+El método, los resultados por clase y las limitaciones están en [entrenamiento/README.md](entrenamiento/README.md).
+
 ## Abrirlo en tu PC
 
 Necesitas Python e internet (las librerías y el modelo se cargan en línea).
@@ -55,9 +63,11 @@ Falta probar residuos orgánicos. Son pocas pruebas, no una medida de precisión
 ## Próximos pasos
 
 - [ ] Probar el modelo actual con residuos orgánicos.
-- [ ] Entrenar un modelo propio que reconozca el tipo de residuo, con una clase "Nada".
-- [ ] Medir su precisión con objetos que no se usaron al entrenar.
-- [ ] Mostrar el residuo detectado y su caneca.
+- [x] Entrenar un modelo propio que reconozca el tipo de residuo.
+- [ ] Agregar fotos propias y una clase "Nada" ([guía](docs/guia-fotos.md)).
+- [x] Medir su precisión con fotos de prueba de RealWaste.
+- [ ] Medirla con objetos propios, en una casa y con el celular.
+- [ ] Pasar el modelo nuevo a la cámara principal cuando demuestre que es mejor.
 
 ## Cómo trabajo con ramas
 
@@ -88,4 +98,8 @@ git branch -d feature/nombre-corto
 
 ## Tecnologías
 
-HTML, CSS, JavaScript, TensorFlow.js y Teachable Machine.
+HTML, CSS, JavaScript, TensorFlow.js y Teachable Machine. El modelo nuevo usa Python, TensorFlow/Keras, NumPy y ONNX Runtime Web.
+
+## Créditos
+
+El modelo nuevo (`prueba-residuos/modelo.onnx`) se entrenó con [RealWaste](https://doi.org/10.24432/C5SS4G), de Sam Single, Saeid Iranmanesh y Raad Raad (2023). Se comparte para uso no comercial, con licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es). [Detalles](entrenamiento/README.md#datos-y-licencia).

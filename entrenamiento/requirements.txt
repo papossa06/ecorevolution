@@ -1,0 +1,13 @@
+# Versiones exactas del entorno donde se probó (Python 3.12.3, Windows, CPU)
+# Todos los scripts
+tensorflow==2.20.0
+keras==3.11.3
+numpy==2.3.4
+pillow==12.0.0
+# Solo exportar.py (tf2onnx y onnx los usa Keras por dentro)
+tf2onnx==1.17.0
+onnx==1.24.0
+onnxruntime==1.32.0
+# Dependencias fijadas para que las anteriores sean compatibles
+protobuf==6.33.0
+ml_dtypes==0.7.0
