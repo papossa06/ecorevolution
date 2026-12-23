@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prueba de exportación · ECOREVOLUTION</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 640px; padding: 24px 16px; background: #000; color: #d6f5d6;
+         font: 16px/1.5 system-ui, sans-serif; }
+  h1 { color: #3ddc5a; font-size: 1.4rem; margin: 0 0 8px; }
+  #veredicto { margin: 20px 0; padding: 24px 8px; border: 2px solid #3ddc5a; border-radius: 12px;
+               text-align: center; font-size: 2.6rem; font-weight: 700; color: #3ddc5a; }
+  #veredicto.espera { font-size: 1.3rem; color: #d6f5d6; }
+  #veredicto.fallo { color: #ff7b7b; border-color: #ff7b7b; }
+  #error { color: #ff9d9d; white-space: pre-wrap; overflow-wrap: anywhere; }
+  dt { color: #8fbf8f; font-size: .9rem; }
+  dd { margin: 0 0 10px; overflow-wrap: anywhere; }
+  img { width: 112px; height: 112px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Prueba de exportación</h1>
+<p>Comprueba si un modelo hecho en Python corre en este navegador y da el mismo resultado.
+<strong>El modelo no está entrenado:</strong> todavía no reconoce residuos y no usa la cámara.</p>
+
+<div id="veredicto" class="espera" role="status">Empezando…</div>
+<div id="error" role="alert"></div>
+<dl id="datos"></dl>
+<p><img src="imagen_prueba.png" alt="Imagen de prueba generada: degradados de color y un círculo"></p>
+
+<script>
+const VERSION_ORT = "1.31.1";
+const CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${VERSION_ORT}/dist/`;
+// Abrir la página con ?fallo=1 provoca un error, para ver que se muestra bien.
+const MODELO = new URLSearchParams(location.search).has("fallo") ? "no-existe.onnx" : "modelo.onnx";
+const LADO = 224;
+
+const $ = (id) => document.getElementById(id);
+let paso = "empezar";
+let terminado = false;
+
+function avanzar(texto) { paso = texto; $("veredicto").textContent = texto + "…"; }
+
+function dato(nombre, valor) {
+  const dt = document.createElement("dt"), dd = document.createElement("dd");
+  dt.textContent = nombre; dd.textContent = valor;
+  $("datos").append(dt, dd);
+}
+
+function veredicto(funciona, detalle = "") {
+  if (terminado) return;
+  terminado = true;
+  $("veredicto").textContent = funciona ? "FUNCIONA" : "FALLÓ";
+  $("veredicto").className = funciona ? "" : "fallo";
+  $("error").textContent = detalle;
+}
+
+const describir = (e) => (e && e.message) ? `${e.name}: ${e.message}` : String(e);
+const fallar = (e) => veredicto(false, `Falló al: ${paso}\n${describir(e)}`);
+window.addEventListener("error", (e) => fallar(e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => fallar(e.reason));
+
+function cargarScript(src) {
+  return new Promise((listo, mal) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = listo;
+    s.onerror = () => mal(new Error("No se pudo descargar " + src));
+    document.head.append(s);
+  });
+}
+
+async function bajar(ruta) {
+  const r = await fetch(ruta);
+  if (!r.ok) throw new Error(`No se pudo descargar ${ruta} (HTTP ${r.status})`);
+  return r;
+}
+
+// Píxeles RGB del PNG, sin reescalar.
+async function leerImagen(ruta) {
+  const img = new Image();
+  img.src = ruta;
+  await img.decode();
+  if (img.naturalWidth !== LADO || img.naturalHeight !== LADO)
+    throw new Error(`La imagen mide ${img.naturalWidth}x${img.naturalHeight}, no ${LADO}x${LADO}`);
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = LADO;
+  const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const rgba = ctx.getImageData(0, 0, LADO, LADO).data;
+  const rgb = new Uint8Array(LADO * LADO * 3);
+  for (let i = 0, j = 0; i < rgba.length; i += 4) {
+    rgb[j++] = rgba[i]; rgb[j++] = rgba[i + 1]; rgb[j++] = rgba[i + 2];
+  }
+  return rgb;
+}
+
+function difMaxima(a, b) {
+  if (a.length !== b.length) throw new Error(`Tamaños distintos: ${a.length} y ${b.length}`);
+  let m = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = Math.abs(a[i] - b[i]);
+    if (!(d <= m)) m = d;           // así un NaN también se nota
+    if (Number.isNaN(m)) return NaN;
+  }
+  return m;
+}
+
+async function probar() {
+  dato("Navegador", navigator.userAgent);
+
+  avanzar("Descargar onnxruntime-web");
+  await cargarScript(CDN + "ort.wasm.min.js");
+  ort.env.wasm.wasmPaths = CDN;
+  ort.env.wasm.numThreads = 1;      // GitHub Pages no permite varios hilos
+
+  avanzar("Leer los archivos de prueba");
+  const esperado = await (await bajar("esperado.json")).json();
+  const exactos = new Uint8Array(await (await bajar("pixeles_prueba.bin")).arrayBuffer());
+  const png = await leerImagen("imagen_prueba.png");
+
+  avanzar("Cargar el modelo");
+  const t0 = performance.now();
+  const bytes = new Uint8Array(await (await bajar(MODELO)).arrayBuffer());
+  const sesion = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+  const carga = performance.now() - t0;
+
+  const predecir = async (rgb) => {
+    const tensor = new ort.Tensor("float32", Float32Array.from(rgb), esperado.forma);
+    const salida = await sesion.run({ [esperado.entrada]: tensor });
+    return salida[sesion.outputNames[0]].data;
+  };
+
+  avanzar("Predecir");
+  const difModelo = difMaxima(await predecir(exactos), esperado.salida);  // solo el modelo
+  const difTotal = difMaxima(await predecir(png), esperado.salida);       // con el PNG
+  const difPixeles = difMaxima(png, exactos);
+
+  avanzar("Medir la velocidad");
+  const tiempos = [];
+  for (let i = 0; i < 10; i++) {
+    const t = performance.now();
+    await predecir(png);
+    tiempos.push(performance.now() - t);
+  }
+  tiempos.sort((a, b) => a - b);
+  const mediana = (tiempos[4] + tiempos[5]) / 2;
+
+  dato("Diferencia máxima con Python (límite " + esperado.limite + ")", difTotal.toExponential(2));
+  dato("Diferencia usando los píxeles exactos, sin PNG", difModelo.toExponential(2));
+  dato("Diferencia al leer la imagen (0 = idéntica, máximo 255)", String(difPixeles));
+  dato("Tiempo de carga (modelo + motor)", Math.round(carga) + " ms");
+  dato("Tiempo por predicción (mediana de 10)", mediana.toFixed(1) + " ms");
+  dato("Motor", `onnxruntime-web ${VERSION_ORT}, WASM, 1 hilo`);
+
+  if (!(difModelo < esperado.limite))
+    veredicto(false, "El modelo exportado no da lo mismo que en Python.");
+  else if (!(difTotal < esperado.limite))
+    veredicto(false, "El modelo sí funciona, pero este navegador lee la imagen con otros colores. " +
+      "No es un problema de la exportación. Prueba fuera del modo privado.");
+  else veredicto(true);
+}
+probar().catch(fallar);
+</script>
+</body>
+</html>
