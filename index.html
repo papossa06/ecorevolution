@@ -3,39 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ECOREVOLUTION - Reciclaje Sostenible</title>
+  <title>ECOREVOLUTION - Clasificador de residuos</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="header">ECOREVOLUTION 🌱</header>
-  
-  <button id="menuToggle" aria-label="Menú" aria-expanded="false">☰</button>
-
-  <div class="container">
-    <div id="fondoMenu" aria-hidden="true"></div>
-    <nav class="sidebar" aria-label="Menú principal">
-      <h1>Menú</h1>
-      <button data-page="Camara.html">Cámara IA</button>
-      <button data-page="sobre-nosotros.html">Sobre Nosotros</button>
-      <button data-page="nuestros-objetivos.html">Nuestros Objetivos</button>
-      <button data-page="integrantes.html">Integrantes</button>
-      <button data-page="dashboard.html">Dashboard</button>
-      <button data-page="ProyectoFoto.html">Proyecto</button>
-      <button data-page="DataBase.html">Base de datos</button>
-      <button data-page="corporativo.html">Corporativo</button>
+  <header class="header">
+    <span class="marca">ECOREVOLUTION 🌱</span>
+    <!-- Cada enlace abre su página dentro del iframe -->
+    <nav aria-label="Menú principal">
+      <a href="Camara.html" target="contenido" aria-current="page">Cámara</a>
+      <a href="sobre.html" target="contenido">Sobre el proyecto</a>
     </nav>
+  </header>
 
-    <main class="content">
-      <div id="loader" class="loader hidden" aria-hidden="true"></div>
-      <iframe
-        id="contentFrame"
-        src="Camara.html"
-        allow="camera"
-        title="Contenido principal"
-        loading="lazy"
-      ></iframe>
-    </main>
-  </div>
+  <iframe
+    id="contentFrame"
+    name="contenido"
+    src="Camara.html"
+    allow="camera"
+    title="Contenido principal"
+  ></iframe>
 
   <script src="main.js"></script>
 </body>
