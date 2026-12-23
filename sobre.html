@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sobre el proyecto - ECOREVOLUTION</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      background-color: #0d0d0d;
+      color: #c8f7c5;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    h1, h2 {
+      color: #66ff66;
+      line-height: 1.25;
+    }
+    h1 {
+      margin-top: 0;
+    }
+    h2 {
+      margin-top: 40px;
+    }
+    a {
+      color: #66ff66;
+    }
+    figure {
+      margin: 24px 0;
+    }
+    figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border: 2px solid #33cc33;
+      border-radius: 8px;
+    }
+    figcaption {
+      margin-top: 8px;
+      font-size: 15px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 10px;
+      border: 1px solid #33cc33;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: #66ff66;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sobre el proyecto</h1>
+    <p>
+      ECOREVOLUTION es un clasificador de residuos con cámara e inteligencia artificial. Le muestras un
+      residuo y te dice en qué caneca va: blanca, negra o verde.
+    </p>
+
+    <h2>Historia</h2>
+    <p>
+      Nació como proyecto de colegio en la I.E. San Luis Gonzaga. Armamos un prototipo en el que la IA
+      reconocía el residuo y un ESP32 movía las canecas.
+    </p>
+    <p>Hoy yo, Ossa, lo continúo como proyecto personal, enfocado solo en la cámara.</p>
+    <figure>
+      <img
+        src="prototipo2.jpg"
+        width="332"
+        height="427"
+        alt="Boceto a lápiz del prototipo: dos cajas numeradas 1 y 2 sobre una base redonda, con flechas que indican movimiento"
+      />
+      <figcaption>Boceto del prototipo original.</figcaption>
+    </figure>
+
+    <h2>Equipo de la idea original</h2>
+    <ul>
+      <li>Ossa</li>
+      <li>Michell</li>
+      <li>Ocampo</li>
+    </ul>
+
+    <h2>Qué va en cada caneca</h2>
+    <p>Según el código de colores de Colombia (Resolución 2184 de 2019):</p>
+    <table>
+      <thead>
+        <tr><th scope="col">Caneca</th><th scope="col">Residuos</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Blanca</th>
+          <td>Aprovechables limpios y secos: plástico, vidrio, metal, papel y cartón</td>
+        </tr>
+        <tr>
+          <th scope="row">Negra</th>
+          <td>No aprovechables: papel higiénico, servilletas, papel o cartón con comida</td>
+        </tr>
+        <tr>
+          <th scope="row">Verde</th>
+          <td>Orgánicos: restos de comida, cáscaras, residuos de jardín</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Cómo funciona la IA</h2>
+    <ul>
+      <li>El modelo se entrenó con fotos en Teachable Machine, una herramienta de Google.</li>
+      <li>Corre en tu navegador con TensorFlow.js. Las imágenes de la cámara no se envían a ningún servidor.</li>
+      <li>Compara lo que ve con tres clases, una por caneca, y muestra la más probable.</li>
+      <li>Si no tiene suficiente confianza, avisa que no está seguro.</li>
+    </ul>
+
+    <h2>Limitaciones</h2>
+    <ul>
+      <li>Indica la caneca, no el tipo exacto de residuo.</li>
+      <li>No tiene una clase "sin objeto", así que puede mostrar una caneca aunque no haya nada.</li>
+      <li>Se puede equivocar: su precisión todavía no se ha medido.</li>
+    </ul>
+
+    <h2>Código</h2>
+    <p>
+      Está en
+      <a href="https://github.com/papossa06/ecorevolution" target="_blank" rel="noopener">GitHub (se abre en otra pestaña)</a>.
+    </p>
+  </main>
+</body>
+</html>
