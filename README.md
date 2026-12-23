@@ -2,7 +2,7 @@
 
 Página web de una caneca inteligente que usa la cámara e inteligencia artificial para indicar en qué caneca va cada residuo: **blanca**, **negra** o **verde**.
 
-Nació como proyecto de colegio.
+Nació como proyecto de colegio, con idea de Ossa, Michell y Ocampo. Hoy lo continúo como proyecto personal.
 
 ## Qué incluye
 
