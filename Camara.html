@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ECOREVOLUTION - Clasificador Futurista</title>
+    <title>ECOREVOLUTION - Clasificador de residuos</title>
     <style>
         body {
             font-family: 'Segoe UI', sans-serif;
@@ -36,8 +36,9 @@
             max-width: 600px;
         }
 
+        /* El video se achica en pantallas bajas para que quepa la tarjeta */
         #webcam-container {
-            margin: 20px 0;
+            width: min(300px, 42vh);
             border: 3px solid #33cc33;
             border-radius: 15px;
             box-shadow: 0 0 20px #33cc33;
@@ -46,20 +47,71 @@
 
         #webcam-container canvas {
             display: block;
-            max-width: 100%;
+            width: 100%;
             height: auto;
         }
 
+        /* Tarjeta: sin clase solo muestra avisos; con clase toma el color de la caneca */
+        #tarjeta {
+            width: 100%;
+            max-width: 460px;
+            margin: 12px 0;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        #tarjeta p {
+            color: inherit;
+            margin: 0;
+        }
+
+        #tarjeta #resultado {
+            font-size: 1.4em;
+            font-weight: bold;
+        }
+
+        #tarjeta.blanca, #tarjeta.negra, #tarjeta.verde, #tarjeta.neutra {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 140px;   /* alto parejo para que nada salte al cambiar */
+            padding: 10px 14px;
+            border: 4px solid;
+            border-radius: 15px;
+        }
+
+        #tarjeta.blanca { background: #f5f5f5; color: #111; border-color: #fff; }
+        #tarjeta.negra { background: #000; color: #fff; border-color: #ddd; }
+        #tarjeta.verde { background: #0a7a2f; color: #fff; border-color: #66ff66; }
+        #tarjeta.neutra { background: #1e1e1e; color: #ddd; border-color: #999; border-style: dashed; }
+
+        #tarjeta.blanca #resultado, #tarjeta.negra #resultado, #tarjeta.verde #resultado {
+            font-size: 2em;
+        }
+
+        #label-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+        }
+
         #label-container div {
-            background-color: rgba(50, 255, 100, 0.1);
-            margin: 6px 0;
-            padding: 10px 15px;
+            padding: 3px 10px;
             border-radius: 8px;
             border: 1px solid #33ff77;
-            color: #aaffaa;
-            font-size: 18px;
-            box-shadow: inset 0 0 10px #33ff77;
+            font-size: 14px;
         }
+
+        #nota {
+            font-size: 14px;
+            margin: 10px 0 0;
+        }
+
+        /* Con la cámara encendida se deja solo lo necesario */
+        .activa { padding-top: 10px; }
+        .activa h1 { font-size: 1.3em; margin: 0 0 8px; }
+        .activa .presentacion, .activa .branding { display: none; }
 
         button {
             background: linear-gradient(to right, #00cc66, #33ff77);
@@ -85,14 +137,6 @@
             cursor: default;
         }
 
-        #resultado {
-            font-size: 1.6em;
-            font-weight: bold;
-            color: #66ff66;
-            min-height: 1.5em;
-            margin: 10px 0;
-        }
-
         .branding {
             margin-top: 30px;
             font-size: 14px;
@@ -104,14 +148,17 @@
 </head>
 <body>
     <h1>Clasificador Ambiental</h1>
-    <p><strong>ECOREVOLUTION</strong>: Inteligencia artificial para un futuro más verde. Identifica residuos y actúa por el planeta 🌍</p>
+    <p class="presentacion">Muéstrale un residuo a la cámara y te digo en qué caneca va: blanca, negra o verde. Las imágenes no salen de tu dispositivo.</p>
 
     <button type="button" id="iniciar" disabled>Cargando…</button>
-    <button type="button" id="detener" hidden>Detener cámara</button>
     <div id="webcam-container" hidden></div>
-    <p id="resultado" role="status"></p>
-    <p id="ayuda"></p>
+    <div id="tarjeta" role="status">
+        <p id="resultado"></p>
+        <p id="ayuda"></p>
+    </div>
     <div id="label-container"></div>
+    <button type="button" id="detener" hidden>Detener cámara</button>
+    <p id="nota">Por ahora indico la caneca, no el tipo exacto de residuo.</p>
 
     <div class="branding">ECOREVOLUTION 💚 Nació como proyecto en la I.E. San Luis Gonzaga</div>
 
@@ -124,26 +171,33 @@
         const CONFIANZA_MINIMA = 0.75;
         const PAUSA_MS = 125;      // unas 8 predicciones por segundo
         const PESO_NUEVO = 0.3;    // suaviza el resultado para que no parpadee
+        const LIMITE_S = 15;           // segundos sin respuesta para dar la IA por congelada
+        const LIMITE_PRIMERA_S = 60;   // la primera predicción es lenta en celulares
 
         // Código de colores de Colombia (Resolución 2184 de 2019)
         const CANECAS = {
-            Blanco: "Aprovechables limpios y secos: plástico, vidrio, metal, papel y cartón.",
-            Negro: "No aprovechables: papel higiénico, servilletas y papel o cartón con comida.",
-            Verde: "Orgánicos: restos de comida, cáscaras y residuos de jardín."
+            Blanco: { color: "blanca", ayuda: "Aprovechables limpios y secos: plástico, vidrio, metal, papel y cartón." },
+            Negro: { color: "negra", ayuda: "No aprovechables: papel higiénico, servilletas y papel o cartón con comida." },
+            Verde: { color: "verde", ayuda: "Orgánicos: restos de comida, cáscaras y residuos de jardín." }
         };
 
         const boton = document.getElementById("iniciar");
         const detener = document.getElementById("detener");
         const resultado = document.getElementById("resultado");
+        const tarjeta = document.getElementById("tarjeta");
         const ayuda = document.getElementById("ayuda");
         const visor = document.getElementById("webcam-container");
         const etiquetas = document.getElementById("label-container");
         let model = null;
         let camara = null;
         let promedios = [];
+        let primeraPrediccion = true;
+        let iaCongelada = false;
 
         boton.addEventListener("click", iniciar);
         detener.addEventListener("click", () => apagar(""));
+        // Al cambiar de sección o cerrar la página, la cámara no debe quedar encendida
+        window.addEventListener("pagehide", () => apagar(""));
 
         if (window.tmImage) {
             boton.disabled = false;
@@ -153,24 +207,37 @@
             resultado.textContent = "No se pudo cargar la IA. Revisa tu internet y recarga la página.";
         }
 
+        async function cargarModelo() {
+            // Primero metadata.json: si falla, el modelo aún no ocupa memoria
+            const respuesta = await fetch(MODELO + "metadata.json");
+            if (!respuesta.ok) throw new Error("metadata.json: error " + respuesta.status);
+            return tmImage.load(MODELO + "model.json", await respuesta.json());
+        }
+
         async function iniciar() {
+            if (iaCongelada) {
+                location.reload();
+                return;
+            }
             boton.disabled = true;
-            ayuda.textContent = "";
             try {
                 resultado.textContent = "Cargando modelo…";
-                model = model || await tmImage.load(MODELO + "model.json", MODELO + "metadata.json");
+                model = model || await cargarModelo();
             } catch (error) {
                 console.error(error);
                 apagar("No se pudo cargar el modelo. Revisa tu conexión a internet.");
                 return;
             }
 
+            let nueva = null;
             try {
                 resultado.textContent = "Abriendo cámara…";
-                const nueva = new tmImage.Webcam(300, 300, true);
+                const webcam = new tmImage.Webcam(300, 300, true);
                 // En el celular usa la cámara trasera; en el PC, la que haya
-                await nueva.setup({ facingMode: "environment" });
-                camara = nueva;
+                await webcam.setup({ facingMode: "environment" });
+                nueva = camara = webcam;
+                boton.hidden = true;
+                detener.hidden = false;
                 const pista = nueva.webcam.srcObject.getVideoTracks()[0];
                 if (pista.getSettings().facingMode === "environment") nueva.flip = false;
                 pista.addEventListener("ended", () => {
@@ -180,15 +247,17 @@
                 nueva.webcam.setAttribute("playsinline", "");
                 nueva.webcam.muted = true;
                 await nueva.play();
+                if (camara !== nueva) return;   // la detuvieron mientras abría
 
                 promedios = model.getClassLabels().map(() => 0);
                 visor.replaceChildren(nueva.canvas);
                 etiquetas.replaceChildren(...promedios.map(() => document.createElement("div")));
                 visor.hidden = false;
-                boton.hidden = true;
-                detener.hidden = false;
+                document.body.classList.add("activa");
+                resultado.textContent = "Analizando…";   // la primera respuesta puede tardar
                 clasificar(nueva);
             } catch (error) {
+                if (nueva && camara !== nueva) return;   // la detuvieron: no es un error
                 console.error(error);
                 apagar("No se pudo abrir la cámara. Revisa el permiso y que otra app no la esté usando.");
             }
@@ -201,8 +270,10 @@
             visor.hidden = true;
             visor.replaceChildren();
             etiquetas.replaceChildren();
-            ayuda.textContent = "";
+            document.body.classList.remove("activa");
+            tarjeta.className = "";
             resultado.textContent = mensaje;
+            ayuda.textContent = "";
             detener.hidden = true;
             boton.hidden = false;
             boton.disabled = false;
@@ -212,14 +283,43 @@
             try {
                 while (camara === actual) {
                     actual.update();
-                    const predicciones = await model.predict(actual.canvas);
+                    const predicciones = await predecir(actual.canvas);
                     if (camara !== actual) return;
                     mostrar(predicciones);
                     await new Promise((seguir) => setTimeout(seguir, PAUSA_MS));
                 }
             } catch (error) {
                 console.error(error);
-                if (camara === actual) apagar("La clasificación se detuvo por un error. Vuelve a iniciar.");
+                if (camara !== actual) return;
+                if (iaCongelada) {
+                    apagar("La IA dejó de responder. Recarga la página para continuar.");
+                    boton.textContent = "Recargar página";
+                } else {
+                    apagar("La clasificación se detuvo por un error. Vuelve a iniciar.");
+                }
+            }
+        }
+
+        // Predice, pero falla si la IA no responde a tiempo (p. ej. si el celular le quitó la gráfica)
+        async function predecir(imagen) {
+            const limite = primeraPrediccion ? LIMITE_PRIMERA_S : LIMITE_S;
+            const prediccion = model.predict(imagen);
+            let segundos = 0;
+            let reloj;
+            const vigilante = new Promise((_, rechazar) => {
+                // Cuenta de a 1 s para no sumar el tiempo con la página pausada u oculta
+                reloj = setInterval(() => {
+                    if (document.hidden || ++segundos < limite) return;
+                    iaCongelada = true;
+                    rechazar(new Error("La IA no responde"));
+                }, 1000);
+            });
+            try {
+                const predicciones = await Promise.race([prediccion, vigilante]);
+                primeraPrediccion = false;
+                return predicciones;
+            } finally {
+                clearInterval(reloj);
             }
         }
 
@@ -231,12 +331,13 @@
                 etiquetas.children[i].textContent = `${p.className}: ${Math.round(promedios[i] * 100)}%`;
             });
 
-            const seguro = promedios[mejor] >= CONFIANZA_MINIMA;
-            const clase = predicciones[mejor].className;
-            const texto = seguro ? `Caneca: ${clase}` : "No estoy seguro, acerca el objeto";
+            const caneca = promedios[mejor] >= CONFIANZA_MINIMA && CANECAS[predicciones[mejor].className];
+            const texto = caneca ? `Caneca ${caneca.color}` : "No estoy seguro, acerca el objeto";
+            // Solo se toca si cambia, para que el lector de pantalla no repita
             if (resultado.textContent !== texto) {
                 resultado.textContent = texto;
-                ayuda.textContent = seguro ? CANECAS[clase] || "" : "";
+                ayuda.textContent = caneca ? caneca.ayuda : "";
+                tarjeta.className = caneca ? caneca.color : "neutra";
             }
         }
     </script>
